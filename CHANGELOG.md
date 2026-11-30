@@ -9,6 +9,8 @@ Versions follow 0.x semver by severity. A minor bump includes at least one break
 
 ## Unreleased
 
+## 0.3.1 - 2026-11-30
+
 ### Changed
 
 - **Surface** · Expanded `README.md` with a feature overview, CLI command reference, upstream update guide, MCP setup via `mcp add`, doc links, and the corrected header contact shape. `README.md`.
