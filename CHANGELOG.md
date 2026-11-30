@@ -16,6 +16,7 @@ Versions are 0.x semver read as severity, not compatibility: a minor bump means 
 ### Security
 
 - **Surface** · Not breaking · Next.js and `eslint-config-next` 16.2.4 → 16.4.2, which pulls `sharp` 0.35.5, past the October 2026 Next.js advisories (`use cache` RCE, SVG-through-`sharp` RCE CVE-2026-96889, Server Actions DoS). `package.json`, `bun.lock`.
+- **Surface** · Not breaking · Next.js and `eslint-config-next` 16.4.2 → 16.4.6, past the November 2026 Next.js advisories (Cache Components cross-tenant disclosure GHSA-mfr8-8qww-v76h and six medium-severity fixes). `package.json`, `bun.lock`.
 
 ### Fixed
 
@@ -23,7 +24,7 @@ Versions are 0.x semver read as severity, not compatibility: a minor bump means 
 
 ### Port
 
-A static export runs no Next.js server, so none of the advisories is reachable on a deployed copy; the bump is hygiene for any copy that adds a server runtime. Run `bun add next@16.4.2` and `bun add -d eslint-config-next@16.4.2 @types/bun` (flip `frozenLockfile` off for the install, as AGENTS.md describes). If `next build` then fails its type check on a test file, add `@types/bun` if you skipped it, and type any test helper that parses CLI JSON as `unknown`.
+A static export runs no Next.js server, so none of the advisories is reachable on a deployed copy; the bump is hygiene for any copy that adds a server runtime. Run `bun add next@16.4.6` and `bun add -d eslint-config-next@16.4.6 @types/bun` (flip `frozenLockfile` off for the install, as AGENTS.md describes). If `next build` then fails its type check on a test file, add `@types/bun` if you skipped it, and type any test helper that parses CLI JSON as `unknown`.
 
 ## 0.3.0 — 2026-09-23
 
