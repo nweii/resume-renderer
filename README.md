@@ -8,13 +8,25 @@ It is a GitHub template repository. Press **Use this template**, and the copy is
 
 This is alpha software. Breaking changes are expected, and `CHANGELOG.md` explains each one.
 
+## Features
+
+- **One file, four outputs.** Author in JSON or the Markdown dialect, and publish a responsive web page, US Letter print PDF (browser print or opt-in headless Chrome), validated `/resume.json`, and round-tripping `/resume.md` with `<link rel="alternate">` discovery.
+- **JSON, Markdown, or your own editor.** Edit JSON or Markdown in the dialect directly, or let your agent reconcile a working copy in a word processor or cloud doc back into canonical content.
+- **Whole-file variants, templates, and themes.** Maintain separate role-tailored resumes at their own URL slugs (`/<slug>`), each bound independently to a React and Tailwind template and CSS-variable theme.
+- **Agent-operable CLI, skills, and MCP.** Built on `incur`, the `resume` CLI exposes `--llms`, `--schema`, `--format json`, `skills add` (including the `resume-intake` interview skill), and `mcp add` for local AI clients.
+- **Live one-page fit check.** Development mode draws a red dashed rule at the 11-inch boundary with an exact character-overflow count whenever content spills past one letter page.
+- **Static export with guided Cloudflare deploy.** `bun run build` outputs plain static files to `out/`. The `resume setup`, `resume preview`, `resume deploy`, and `resume doctor` commands manage Cloudflare Workers end to end, or you can serve `out/` on any static host.
+- **Copy-and-own with deliberate upstream updates.** Your copy has no runtime dependency on this repo. The `resume update` command fetches upstream changelog port notes so you or your agent adopt only what you want.
+
 ## Run it
+
+Requires [Bun](https://bun.sh) (tested with Bun 1.3.11).
 
 ```bash
 bun install
 bun dev            # http://localhost:3000
 bun test
-bun run check      # content and changelog checks
+bun run check      # variants, changelog contract, schema contract, and version
 ```
 
 Edit `resumes/default.json`. The page reloads as you save. If you would rather write markdown, `bun run cli variant create <slug> --markdown` gives you a variant whose content file is `resumes/<slug>.md` in the dialect described in [`docs/markdown-dialect.md`](docs/markdown-dialect.md); it renders the same page.
@@ -55,6 +67,44 @@ Ask me first before anything that spends money or needs my login.
 ```
 
 The agent needs the repo on disk. Press **Use this template**, clone your copy, then paste the prompt.
+
+## CLI and agent tooling
+
+The `resume` CLI wraps validation, schema contracts, variants, Cloudflare deployment, environment diagnostics, and upstream release review in one interface built on [incur](https://github.com/wevm/incur). Every command works as `bun run cli <command>`, or as `resume <command>` after running `bun link`.
+
+| Command | Purpose |
+| --- | --- |
+| `resume check` | Validate registered variants, the changelog contract, `docs/schema-contract.md`, and `package.json` version. Pass `--range origin/main..HEAD` to check commits. |
+| `resume contract` | Regenerate `docs/schema-contract.md` from `lib/schema.ts`. |
+| `resume variant create <slug>` | Scaffold a schema-valid content file (`.json`, or `.md` with `--markdown`), register it in `lib/resume-variants.ts`, and un-ignore it in `.gitignore`. |
+| `resume variant list` | List every registered variant with its slug, template, and theme. |
+| `resume setup` | Walk through Cloudflare login, Worker naming in `wrangler.jsonc`, and first deploy. Supports `--name`, `--yes`, and `--skip-deploy`. |
+| `resume preview` | Build `out/` and run `wrangler versions upload` to stage a preview URL without changing production. |
+| `resume deploy` | Build `out/` and run `wrangler deploy` to publish to production. |
+| `resume doctor` | Read-only check across variants, `docs/schema-contract.md`, `wrangler.jsonc`, Cloudflare auth, Worker state, and upstream releases. |
+| `resume update` | Fetch the `upstream` remote and print changelog sections newer than `.upstream-reviewed`. Pass `--reviewed <tag>` to record a review. |
+| `resume skills add` | Install generated command skills and bundled repo skills (such as `resume-intake`) to local coding agents. |
+| `resume mcp add` | Register `resume` as a local MCP server. Pass `--agent <name>` to target one client such as `claude-code` or `cursor`, or `--no-global` to install into the repo. |
+
+Agents can inspect the CLI directly without external docs:
+
+- `bun run cli --llms` prints the command manifest (`--llms-full` includes schemas and examples).
+- `bun run cli <command> --schema` prints one command's arguments and options as JSON Schema.
+- `--format json` makes any command's output machine-readable.
+
+To expose the CLI to your local coding agent as skills or an MCP server, put `resume` on your `PATH` once per machine first:
+
+```bash
+bun link                 # `resume` and `bunx resume` now work anywhere
+bun run cli skills add   # install command skills and bundled repo skills
+bun run cli mcp add      # register the CLI as an MCP server for local clients
+```
+
+Without `bun link`, generated skill and MCP configs point to a `resume` command your agent cannot invoke directly. `bun run check` and `bun run cli <command>` work either way without linking.
+
+`skills add` also installs the [`resume-intake`](skills/resume-intake/SKILL.md) skill from `skills/`. Ask your agent to run the resume intake, and it reads `docs/schema-contract.md`, interviews you section by section, asks for missing facts instead of inventing them, and finishes only when `bun run cli check` passes.
+
+Every command operates on the repository at the working directory's git root (`cli/repo.ts`). A downstream copy that removed `cli/` can still run this repository's CLI against itself from its own directory (`bun run <path-to-this-repo>/cli/index.ts doctor`).
 
 ## Edit in markdown
 
@@ -106,41 +156,44 @@ bun run check                                # the working tree
 bun run check --range origin/main..HEAD      # every commit a push would land
 ```
 
-It makes these judgements.
+It checks four things:
 
-Every variant registered in `lib/resume-variants.ts` must parse against the schema. A failure names the file, where in it, and what was wrong, so an agent can fix it without opening a browser. A JSON file is located by path; a markdown file by line and heading:
+1. **Registered variants.** Every variant in `lib/resume-variants.ts` must parse against `lib/schema.ts`. A failure names the file, where in it, and what was wrong, so an agent can fix it without opening a browser. A JSON file is located by path; a markdown file by line and heading:
 
-```text
-resumes/default.json: sections.0.bullets.0 — Invalid input: expected string, received number
-resumes/backend.md: line 14 (## Experience) — bullets under `## Experience` belong to an entry; add a `### ` heading above them
-```
+   ```text
+   resumes/default.json: sections.0.bullets.0 — Invalid input: expected string, received number
+   resumes/backend.md: line 14 (## Experience) — bullets under `## Experience` belong to an entry; add a `### ` heading above them
+   ```
 
-A change that touches source files must also carry a changelog decision. Either it adds an entry under `## Unreleased` in `CHANGELOG.md`, or its commit message carries a trailer that says it has nothing to port:
+2. **Schema contract freshness.** `docs/schema-contract.md` must match a fresh render from `lib/schema.ts`. Run `bun run cli contract` to regenerate it after schema edits.
+3. **Changelog decision.** Any change that touches source files must add an entry under `## Unreleased` in `CHANGELOG.md`, or carry a commit message trailer saying there is nothing to port:
 
-```text
-no-changelog: comments only, invisible from a copy of this repo
-```
+   ```text
+   no-changelog: comments only, invisible from a copy of this repo
+   ```
 
-A missing decision fails. An explicit "nothing to port" passes. What matters is that somebody chose, because `CHANGELOG.md` is the only thing a copy of this repo can read to find out what changed. The trailer needs a reason after the colon; a bare `no-changelog:` does not count.
+   A missing decision fails. An explicit "nothing to port" passes. What matters is that somebody chose, because `CHANGELOG.md` is the only thing a copy of this repo can read to find out what changed. The trailer needs a reason after the colon; a bare `no-changelog:` does not count. `CHANGELOG.md` itself and `.claude/` sit outside the contract. Everything else counts as source, documentation included, because a copy reads the same documentation.
 
-`CHANGELOG.md` itself and `.claude/` are outside the contract. Everything else counts as source, documentation included, because a copy reads the same documentation.
+4. **Package version.** `package.json` must carry the version of the newest release heading in `CHANGELOG.md`. `resume --version` reads that field, so a release that forgets to bump it fails here before it is tagged.
 
-`package.json` must carry the version of the newest release heading in `CHANGELOG.md`. `resume --version` reads that field, so a release that forgets to bump it fails here before it is tagged.
+## Stay up to date with upstream
 
-Every command reads the repo at the working directory's git root, not the checkout the CLI's source was loaded from. A copy that has no `cli/` of its own can run this repo's against itself: `cd <copy> && bun run <path-to-this-repo>/cli/index.ts doctor` examines the copy.
-
-The CLI is built on [incur](https://github.com/wevm/incur), so an agent can discover it without being told. `bun run cli --llms` prints the command manifest, `bun run check --schema` prints one command's arguments as JSON Schema, and `--format json` makes any output machine-readable. Commands live one folder deep under `cli/`, which is where the next one goes.
-
-To give your agent the CLI as a skill, put the `resume` command on your path first, once per machine:
+A copy created with **Use this template** owns its files and never pulls upstream changes automatically. When you want to review what changed upstream, add this repository once as the `upstream` remote and run `update`:
 
 ```bash
-bun link                 # `resume` and `bunx resume` now work anywhere
-bun run cli skills add   # writes a skill file describing every command
+git remote add upstream https://github.com/nweii/resume-renderer.git
+bun run cli update
 ```
 
-Without the link, the skill file it writes names a command your agent cannot run. `bun run check` works either way and needs no setup.
+`update` fetches upstream release tags into `refs/remotes/upstream/tags/*`, separate from your own tags, and prints the `CHANGELOG.md` section and port note of each unreviewed release, oldest first. It never edits files, and being behind upstream exits zero.
 
-`skills add` also installs the skills bundled in `skills/`. The first is `resume-intake`: an interview-driven intake that turns your existing material — old resumes, notes, a folder of documents, or nothing but conversation — into schema-valid content for a variant. Ask your agent to "run the resume intake" and it interviews you section by section, asking for missing facts instead of inventing them, until `check` passes.
+After you or your agent port the changes you want (or decide to skip a release), record the newest reviewed tag in the gitignored `.upstream-reviewed` file:
+
+```bash
+bun run cli update --reviewed v0.3.0
+```
+
+`bun run cli setup` and a first `bun run cli update` automatically seed `.upstream-reviewed` from the newest release heading in your copy's `CHANGELOG.md`, so fresh copies start current. `bun run cli doctor` also reports the unreviewed release count as information.
 
 ## Deploy it yourself
 
@@ -216,13 +269,18 @@ To turn it on:
 
 ## The data model
 
-`resumes/default.json` holds the content. The renderer validates it against the Zod schema in `lib/schema.ts`. A schema error gives you a readable page that lists every problem, instead of a half-rendered resume. A markdown content file (`resumes/<slug>.md`, in the dialect of [`docs/markdown-dialect.md`](docs/markdown-dialect.md)) is parsed into this same shape first, and its problems are listed by line and heading.
+`resumes/default.json` holds the content. The renderer validates it against the Zod schema in [`lib/schema.ts`](lib/schema.ts). See [`docs/schema-contract.md`](docs/schema-contract.md) for the generated agent-facing summary, and regenerate it with `bun run cli contract`. A schema error gives you a readable page that lists every problem, instead of a half-rendered resume. A markdown content file (`resumes/<slug>.md`, in the dialect of [`docs/markdown-dialect.md`](docs/markdown-dialect.md)) is parsed into this same shape first, and its problems are listed by line and heading.
 
 The top level looks like this:
 
 ```ts
 {
-  header: { name, subtitle: string[], monomark?, contact: { email, website? } },
+  header: {
+    name,
+    subtitle: string[],
+    monomark?,
+    contact: { email, links?: { url, label }[] }
+  },
   sections: Section[]  // discriminated union on `kind`
 }
 ```
@@ -333,13 +391,16 @@ In `bun dev`, `app/PageEdge.tsx` measures the article each time it renders. If t
 
 If the content does pass the boundary, Chrome breaks it across two pages. The `print:break-inside-avoid` rule on entry wrappers keeps one entry from splitting across the break.
 
-A fit signal that `bun test` can read is planned, and deferred. [`@chenglou/pretext`](https://www.npmjs.com/package/@chenglou/pretext) is the right tool for it, but its server-side path is not released yet (as of v0.0.5). When it arrives, one `lib/measure.ts` can serve both the development overlay and a test. An agent that edits content can then fail a test instead of looking at a screen.
+Verify one-page fit visually in the browser under `bun dev` or in the exported PDF. `bun test` validates schema structure and serialization, not rendered page height.
 
 ## Project docs
 
-- `AGENTS.md` — how an agent works in this repo.
-- `CONTEXT.md` — the words this project uses.
-- `CHANGELOG.md` — what changed in each release, written for an agent that ports a change into a copy.
+- [`AGENTS.md`](AGENTS.md) — how an agent works in this repo, including the kernel and adopter-surface test and working-copy conventions.
+- [`CONTEXT.md`](CONTEXT.md) — the words this project uses.
+- [`VISION.md`](VISION.md) — tenets that guide open design and maintenance decisions.
+- [`CHANGELOG.md`](CHANGELOG.md) — what changed in each release, written for an agent that ports a change into a copy.
+- [`docs/schema-contract.md`](docs/schema-contract.md) — generated schema contract read by agents before writing content.
+- [`docs/markdown-dialect.md`](docs/markdown-dialect.md) — markdown notation for content files and `/resume.md`.
 
 ## Stack
 

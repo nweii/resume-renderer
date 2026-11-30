@@ -9,6 +9,10 @@ Versions are 0.x semver read as severity, not compatibility: a minor bump means 
 
 ## Unreleased
 
+### Changed
+
+- **Surface** · Not breaking · Expanded the README with a feature overview, full CLI command reference, upstream update guide, MCP discovery (`mcp add`), missing doc links, and the corrected header contact shape. `README.md`.
+
 ### Security
 
 - **Surface** · Not breaking · Next.js and `eslint-config-next` 16.2.4 → 16.4.2, which pulls `sharp` 0.35.5, past the October 2026 Next.js advisories (`use cache` RCE, SVG-through-`sharp` RCE CVE-2026-96889, Server Actions DoS). `package.json`, `bun.lock`.
