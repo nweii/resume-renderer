@@ -87,7 +87,7 @@ A variant with no row has no working copy: its content file is what gets edited.
 
 Write the entry under `## Unreleased` in the commit that makes the change, while you still hold the intent. An entry written later goes vague.
 
-Follow [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) — its `### Added`, `### Changed`, `### Deprecated`, `### Removed`, `### Fixed`, `### Security` groupings, under a version heading — plus two things that standard has no slot for. Tag each entry kernel or surface and say whether it breaks. Close each release with a `### Port` section written to the porting agent.
+Follow [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) — its `### Added`, `### Changed`, `### Deprecated`, `### Removed`, `### Fixed`, `### Security` groupings, under a version heading — plus two things that standard has no slot for. Tag each entry **Kernel** or **Surface**, and add **Breaking** only when a change breaks downstream copies. Close each release with a `### Port` section written to the porting agent.
 
 Keep an entry to one line: what changed, and the files. Rationale and instructions go in the port note, which is where that reader is looking for them. An entry that grows into a paragraph is doing the port note's job.
 
